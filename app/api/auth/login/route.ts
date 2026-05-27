@@ -1,37 +1,27 @@
 import { NextResponse } from "next/server";
-import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import User from "@/models/User";
-import { connectDB } from "@/lib/db";
 
+// Demo login: accepts any credentials and returns a demo user + token.
 export async function POST(req: Request) {
   try {
     const { email, password } = await req.json();
 
-    await connectDB();
+    // Create a demo user object based on provided email
+    const demoUser = {
+      id: email || `guest_${Date.now()}`,
+      name: email ? email.split('@')[0] : 'Guest User',
+      email: email || 'guest@example.com',
+      role: email === 'admin@example.com' ? 'admin' : 'student',
+      avatar: null,
+      enrolledCourses: [],
+      createdAt: new Date().toISOString(),
+    } as any;
 
-    const user = await User.findOne({ email });
-    if (!user) {
-      return NextResponse.json({ message: "Invalid credentials" }, { status: 400 });
-    }
+    const secret = process.env.JWT_SECRET || 'demo-secret'
+    const token = jwt.sign({ id: demoUser.id, role: demoUser.role }, secret, { expiresIn: '1d' })
 
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) {
-      return NextResponse.json({ message: "Invalid credentials" }, { status: 400 });
-    }
-
-    const token = jwt.sign(
-      { id: user._id },
-      process.env.JWT_SECRET as string,
-      { expiresIn: "1d" }
-    );
-
-    // remove password before returning
-    const returned = user.toObject ? user.toObject() : JSON.parse(JSON.stringify(user));
-    delete returned.password;
-
-    return NextResponse.json({ message: "Login successful", token, user: returned });
+    return NextResponse.json({ message: 'Login successful (demo)', token, user: demoUser });
   } catch (error) {
-    return NextResponse.json({ message: "Login failed" }, { status: 500 });
+    return NextResponse.json({ message: 'Login failed' }, { status: 500 });
   }
 }
