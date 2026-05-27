@@ -19,13 +19,11 @@ import {
 import { useAuth } from '@/lib/auth-context'
 
 export default function DashboardPage() {
-  const { user, isAuthenticated } = useAuth()
+  const { user } = useAuth()
   const { courses } = useCourses()
   const { getEnrollmentsForUser, getProgress } = useEnrollment()
-  const auth = JSON.parse(localStorage.getItem('auth') || '{}')
-console.log(auth)
 
-  if (!auth || !user) {
+  if (!user) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center px-4 text-center">
         <LogIn className="mb-4 h-12 w-12 text-muted-foreground" />
