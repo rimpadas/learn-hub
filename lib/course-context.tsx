@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useState, useCallback, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react'
 import type { Course } from './types'
 import { courses as initialCourses } from './data'
 
@@ -14,8 +14,61 @@ interface CourseContextType {
 
 const CourseContext = createContext<CourseContextType | undefined>(undefined)
 
+const STORAGE_KEY = 'learn-hub-courses'
+
+function getStoredCourses(): Course[] {
+  if (typeof window === 'undefined') {
+    return initialCourses
+  }
+
+  try {
+    const stored = window.localStorage.getItem(STORAGE_KEY)
+    if (!stored) {
+      return initialCourses
+    }
+
+    const parsed = JSON.parse(stored)
+    return Array.isArray(parsed) ? parsed : initialCourses
+  } catch {
+    return initialCourses
+  }
+}
+
 export function CourseProvider({ children }: { children: ReactNode }) {
-  const [courses, setCourses] = useState<Course[]>(initialCourses)
+  const [courses, setCourses] = useState<Course[]>(getStoredCourses)
+
+  const syncCoursesFromStorage = useCallback(() => {
+    setCourses(getStoredCourses())
+  }, [])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return
+    }
+
+    syncCoursesFromStorage()
+
+    const handleStorageChange = (event: StorageEvent) => {
+      if (event.key === STORAGE_KEY) {
+        syncCoursesFromStorage()
+      }
+    }
+
+    window.addEventListener('storage', handleStorageChange)
+    return () => window.removeEventListener('storage', handleStorageChange)
+  }, [syncCoursesFromStorage])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return
+    }
+
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(courses))
+    } catch {
+      // Ignore storage write errors
+    }
+  }, [courses])
 
   const addCourse = useCallback(
     (course: Omit<Course, 'id' | 'createdAt' | 'students' | 'rating'>) => {

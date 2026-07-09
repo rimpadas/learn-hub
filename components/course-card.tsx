@@ -20,11 +20,13 @@ export function CourseCard({ course }: CourseCardProps) {
     <Link href={`/courses/${course.id}`}>
       <Card className="group h-full overflow-hidden transition-all hover:shadow-lg hover:-translate-y-0.5">
         <div className="relative h-44 overflow-hidden bg-muted">
-          <img
-            src={course.image}
-            alt={course.title}
-            className="absolute inset-0 h-full w-full object-cover"
-          />
+          {course.image ? (
+            <img
+              src={course.image}
+              alt={course.title}
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+          ) : null}
           <div className="absolute inset-0 bg-gradient-to-b from-transparent to-black/25" />
 
           <div className="absolute left-3 top-3">

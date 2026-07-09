@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ChangeEvent } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@/lib/auth-context'
 import { useCourses } from '@/lib/course-context'
@@ -81,7 +81,151 @@ const defaultForm: CourseForm = {
   duration: '',
   lessons: 0,
   price: 0,
-  image: '/placeholder-course.jpg',
+  image: '',
+}
+
+interface CourseFormFieldsProps {
+  form: CourseForm
+  onChange: (updates: Partial<CourseForm>) => void
+}
+
+function CourseFormFields({ form, onChange }: CourseFormFieldsProps) {
+  const handleImageUpload = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        onChange({ image: reader.result })
+      }
+    }
+    reader.readAsDataURL(file)
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="title">Course Title *</Label>
+        <Input
+          id="title"
+          value={form.title}
+          onChange={(e) => onChange({ title: e.target.value })}
+          placeholder="e.g., Introduction to React"
+        />
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="description">Description</Label>
+        <Textarea
+          id="description"
+          value={form.description}
+          onChange={(e) => onChange({ description: e.target.value })}
+          placeholder="Course description..."
+          rows={3}
+        />
+      </div>
+      <div className="grid grid-cols-2 gap-4">
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="instructor">Instructor *</Label>
+          <Input
+            id="instructor"
+            value={form.instructor}
+            onChange={(e) => onChange({ instructor: e.target.value })}
+            placeholder="e.g., Dr. Smith"
+          />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="category">Category</Label>
+          <Select
+            value={form.category}
+            onValueChange={(val) => onChange({ category: val })}
+          >
+            <SelectTrigger id="category">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="Web Development">Web Development</SelectItem>
+              <SelectItem value="Frontend">Frontend</SelectItem>
+              <SelectItem value="Backend">Backend</SelectItem>
+              <SelectItem value="Data Science">Data Science</SelectItem>
+              <SelectItem value="Computer Science">Computer Science</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      <div className="grid grid-cols-3 gap-4">
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="level">Level</Label>
+          <Select
+            value={form.level}
+            onValueChange={(val) => onChange({ level: val as CourseForm['level'] })}
+          >
+            <SelectTrigger id="level">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="Beginner">Beginner</SelectItem>
+              <SelectItem value="Intermediate">Intermediate</SelectItem>
+              <SelectItem value="Advanced">Advanced</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="duration">Duration *</Label>
+          <Input
+            id="duration"
+            value={form.duration}
+            onChange={(e) => onChange({ duration: e.target.value })}
+            placeholder="e.g., 8 weeks"
+          />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="price">Price (₹)</Label>
+          <Input
+            id="price"
+            type="number"
+            min={0}
+            value={form.price}
+            onChange={(e) => onChange({ price: Number(e.target.value) })}
+          />
+        </div>
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="lessons">Number of Lessons</Label>
+        <Input
+          id="lessons"
+          type="number"
+          min={0}
+          value={form.lessons}
+          onChange={(e) => onChange({ lessons: Number(e.target.value) })}
+        />
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="image">Course Image</Label>
+        <Input
+          id="image"
+          value={form.image}
+          onChange={(e) => onChange({ image: e.target.value })}
+          placeholder="Paste an image URL or upload a file"
+        />
+        <Input
+          id="image-upload"
+          type="file"
+          accept="image/*"
+          onChange={handleImageUpload}
+        />
+        {form.image && (
+          <div className="overflow-hidden rounded-md border border-border">
+            <img
+              src={form.image}
+              alt="Course preview"
+              className="h-32 w-full object-cover"
+            />
+          </div>
+        )}
+      </div>
+    </div>
+  )
 }
 
 export default function AdminPage() {
@@ -130,6 +274,14 @@ export default function AdminPage() {
   const totalStudents = courses.reduce((sum, c) => sum + c.students, 0)
   const totalRevenue = courses.reduce((sum, c) => sum + c.price * c.students, 0)
 
+  const updateForm = (updates: Partial<CourseForm>) => {
+    setForm((current) => ({ ...current, ...updates }))
+  }
+
+  const resetForm = () => {
+    setForm({ ...defaultForm })
+  }
+
   const handleAdd = () => {
     if (!form.title || !form.instructor || !form.duration) {
       toast.error('Please fill in all required fields')
@@ -140,7 +292,7 @@ export default function AdminPage() {
       syllabus: [],
     })
     toast.success('Course added successfully!')
-    setForm(defaultForm)
+    resetForm()
     setAddOpen(false)
   }
 
@@ -164,7 +316,7 @@ export default function AdminPage() {
     if (!editingId) return
     updateCourse(editingId, form)
     toast.success('Course updated successfully!')
-    setForm(defaultForm)
+    resetForm()
     setEditingId(null)
     setEditOpen(false)
   }
@@ -173,108 +325,6 @@ export default function AdminPage() {
     deleteCourse(id)
     toast.success('Course deleted successfully!')
   }
-
-  const CourseFormFields = () => (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="title">Course Title *</Label>
-        <Input
-          id="title"
-          value={form.title}
-          onChange={(e) => setForm({ ...form, title: e.target.value })}
-          placeholder="e.g., Introduction to React"
-        />
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="description">Description</Label>
-        <Textarea
-          id="description"
-          value={form.description}
-          onChange={(e) => setForm({ ...form, description: e.target.value })}
-          placeholder="Course description..."
-          rows={3}
-        />
-      </div>
-      <div className="grid grid-cols-2 gap-4">
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="instructor">Instructor *</Label>
-          <Input
-            id="instructor"
-            value={form.instructor}
-            onChange={(e) => setForm({ ...form, instructor: e.target.value })}
-            placeholder="e.g., Dr. Smith"
-          />
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="category">Category</Label>
-          <Select
-            value={form.category}
-            onValueChange={(val) => setForm({ ...form, category: val })}
-          >
-            <SelectTrigger id="category">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="Web Development">Web Development</SelectItem>
-              <SelectItem value="Frontend">Frontend</SelectItem>
-              <SelectItem value="Backend">Backend</SelectItem>
-              <SelectItem value="Data Science">Data Science</SelectItem>
-              <SelectItem value="Computer Science">Computer Science</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-      <div className="grid grid-cols-3 gap-4">
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="level">Level</Label>
-          <Select
-            value={form.level}
-            onValueChange={(val) =>
-              setForm({ ...form, level: val as CourseForm['level'] })
-            }
-          >
-            <SelectTrigger id="level">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="Beginner">Beginner</SelectItem>
-              <SelectItem value="Intermediate">Intermediate</SelectItem>
-              <SelectItem value="Advanced">Advanced</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="duration">Duration *</Label>
-          <Input
-            id="duration"
-            value={form.duration}
-            onChange={(e) => setForm({ ...form, duration: e.target.value })}
-            placeholder="e.g., 8 weeks"
-          />
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="price">Price ($)</Label>
-          <Input
-            id="price"
-            type="number"
-            min={0}
-            value={form.price}
-            onChange={(e) => setForm({ ...form, price: Number(e.target.value) })}
-          />
-        </div>
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="lessons">Number of Lessons</Label>
-        <Input
-          id="lessons"
-          type="number"
-          min={0}
-          value={form.lessons}
-          onChange={(e) => setForm({ ...form, lessons: Number(e.target.value) })}
-        />
-      </div>
-    </div>
-  )
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 lg:px-8">
@@ -295,7 +345,7 @@ export default function AdminPage() {
           <DialogTrigger asChild>
             <Button
               className="gap-2"
-              onClick={() => setForm(defaultForm)}
+              onClick={resetForm}
             >
               <Plus className="h-4 w-4" />
               Add Course
@@ -308,7 +358,7 @@ export default function AdminPage() {
                 Fill in the details to create a new course
               </DialogDescription>
             </DialogHeader>
-            <CourseFormFields />
+            <CourseFormFields form={form} onChange={updateForm} />
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setAddOpen(false)}>
                 Cancel
@@ -355,7 +405,7 @@ export default function AdminPage() {
             <div>
               <p className="text-sm text-muted-foreground">Total Revenue</p>
               <p className="font-heading text-2xl font-bold text-foreground">
-                ${totalRevenue.toLocaleString()}
+                ₹{totalRevenue.toLocaleString()}
               </p>
             </div>
           </CardContent>
@@ -482,7 +532,7 @@ export default function AdminPage() {
               Update the course details below
             </DialogDescription>
           </DialogHeader>
-          <CourseFormFields />
+          <CourseFormFields form={form} onChange={updateForm} />
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => setEditOpen(false)}>
               Cancel
